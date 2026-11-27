@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thí Nghiệm Ảo: Giao Thoa Sóng Âm (Bài 12 - Vật Lí 11)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html, body {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: #060a12;
+      color: #f8fafc;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .oscilloscope-grid {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.12) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    canvas {
+      touch-action: none;
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col p-2.5 gap-2.5 select-none">
+
+  <!-- 1. THANH TIÊU ĐỀ TRÊN CÙNG (HEADER) -->
+  <header class="shrink-0 glass-panel rounded-xl px-4 py-2 flex items-center justify-between gap-3 shadow-lg">
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-sky-300 font-black text-base">
+        12
+      </div>
+      <h1 class="text-sm lg:text-base xl:text-lg font-black text-white tracking-tight uppercase">
+        THÍ NGHIỆM ẢO: GIAO THOA SÓNG ÂM <span class="text-sky-400">(BÀI 12)</span>
+      </h1>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] xl:text-xs font-extrabold bg-amber-400/15 text-amber-300 border border-amber-400/40 tracking-wide">
+        Thực hiện: Tổ 3 - Lớp 11A1
+      </span>
+    </div>
+
+    <!-- 3 Nút chuyển kịch bản thuyết trình nhanh -->
+    <div class="flex items-center gap-2">
+      <button id="mode1Btn" class="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-extrabold border-2 border-sky-400 bg-sky-500/25 text-sky-200 transition cursor-pointer shadow-sm">
+        1. Hai nguồn kết hợp (f₁ = f₂, Δφ = const)
+      </button>
+      <button id="mode2Btn" class="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-orange-400/70 hover:text-orange-200 transition cursor-pointer">
+        2. Phá ĐK 1: Khác tần số (f₁ ≠ f₂)
+      </button>
+      <button id="mode3Btn" class="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-purple-400/70 hover:text-purple-200 transition cursor-pointer">
+        3. Phá ĐK 2: Pha nhảy loạn
+      </button>
+    </div>
+
+    <!-- Âm thanh mô phỏng -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btnAudio" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs xl:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer">
+        <span id="audioIcon">🔇</span>
+        <span id="audioLabel">Âm thanh</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHU VỰC CHÍNH: CHIA 2 CỘT (60% TRÁI - 40% PHẢI) -->
+  <main class="flex-1 min-h-0 flex gap-2.5">
+
+    <!-- 2. CỘT BÊN TRÁI (60% CHIỀU RỘNG): VÙNG THÍ NGHIỆM TRƯỜNG SÓNG & ĐƯỜNG RAY MICRO -->
+    <section class="w-[60%] h-full glass-panel rounded-xl p-2.5 flex flex-col min-h-0 shadow-2xl">
+      <!-- Canvas trường sóng -->
+      <div class="relative flex-1 min-h-0 w-full rounded-lg overflow-hidden border border-slate-700 bg-slate-900">
+        <canvas id="waveCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+        <!-- Hộp MÁY PHÁT ÂM TẦN LED góc trên trái -->
+        <div id="generatorPanel" class="absolute top-2.5 left-2.5 bg-slate-950/92 backdrop-blur-md border border-slate-700 rounded-lg p-2.5 shadow-xl pointer-events-none transition-colors">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-1 mb-1.5">
+            <span class="text-[11px] font-black uppercase tracking-wider text-slate-300">MÁY PHÁT ÂM TẦN</span>
+            <span id="genStatusBadge" class="text-[10px] font-mono-tech font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              f₁ = f₂
+            </span>
+          </div>
+          <div class="space-y-1 font-mono-tech text-xs">
+            <div class="flex items-center justify-between gap-3 bg-slate-900/90 px-2 py-1 rounded border border-sky-500/30">
+              <span class="text-slate-300 font-bold">Kênh 1 (Loa 1):</span>
+              <span class="text-sky-400 font-black">f₁ = 440 Hz</span>
+            </div>
+            <div id="genCh2Row" class="flex items-center justify-between gap-3 bg-slate-900/90 px-2 py-1 rounded border border-emerald-500/30 transition-all">
+              <span class="text-slate-300 font-bold">Kênh 2 (Loa 2):</span>
+              <span id="genCh2Freq" class="text-emerald-400 font-black">f₂ = 440 Hz</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chú thích màu sắc góc trên phải -->
+        <div class="absolute top-2.5 right-2.5 bg-slate-950/85 backdrop-blur-md border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 flex items-center gap-3.5 pointer-events-none">
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-sm bg-cyan-400 inline-block shadow shadow-cyan-400/50"></span>
+            <span>Vùng sáng: <b class="text-amber-300">Tăng cường (L)</b></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-sm bg-slate-900 border border-slate-500 inline-block"></span>
+            <span>Vùng tối: <b class="text-sky-300">Triệt tiêu (B)</b></span>
+          </div>
+        </div>
+
+        <!-- Ghi chú thực hiện góc dưới trái Canvas -->
+        <div class="absolute bottom-2.5 left-2.5 bg-slate-950/85 backdrop-blur-md border border-amber-400/35 rounded-md px-2.5 py-1 text-[11px] font-bold text-amber-200 pointer-events-none">
+          Mô phỏng trực quan Bài 12 - Tổ 3 - Lớp 11A1
+        </div>
+      </div>
+
+      <!-- Thanh điều khiển phía dưới Canvas -->
+      <div class="shrink-0 pt-2.5 flex flex-col gap-2">
+        <!-- Hàng 1: Nút tự động chạy + Thanh trượt vị trí Micro -->
+        <div class="flex items-center gap-3 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-1.5">
+          <button id="btnAutoMic" class="shrink-0 px-3.5 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs xl:text-sm transition shadow-md shadow-sky-500/20 cursor-pointer flex items-center gap-1.5">
+            <span>▶ Tự động dịch chuyển Micro</span>
+          </button>
+
+          <div class="flex-1 flex items-center gap-2.5">
+            <span class="text-xs font-bold text-slate-300 shrink-0">Vị trí Micro trên ray:</span>
+            <input id="micSlider" type="range" min="0" max="1000" value="500" class="w-full cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Hàng 2: Hàng nút bấm nhảy nhanh tới các mốc cố định L và B trên đường ray -->
+        <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-1.5">
+          <span class="text-xs font-extrabold text-slate-300 shrink-0">Nhảy nhanh tới mốc:</span>
+          <div id="presetButtons" class="flex-1 grid grid-cols-7 gap-1.5">
+            <button data-k="-1.5" class="preset-btn py-1 rounded-md text-xs font-black border border-sky-500/40 bg-sky-950/60 text-sky-300 hover:bg-sky-500/30 transition cursor-pointer">B</button>
+            <button data-k="-1.0" class="preset-btn py-1 rounded-md text-xs font-black border border-amber-400/50 bg-amber-950/50 text-amber-300 hover:bg-amber-500/30 transition cursor-pointer">L</button>
+            <button data-k="-0.5" class="preset-btn py-1 rounded-md text-xs font-black border border-sky-500/40 bg-sky-950/60 text-sky-300 hover:bg-sky-500/30 transition cursor-pointer">B</button>
+            <button data-k="0.0" class="preset-btn py-1 rounded-md text-xs font-black border-2 border-amber-400 bg-amber-500/25 text-amber-200 hover:bg-amber-500/40 transition cursor-pointer">L (Giữa)</button>
+            <button data-k="0.5" class="preset-btn py-1 rounded-md text-xs font-black border border-sky-500/40 bg-sky-950/60 text-sky-300 hover:bg-sky-500/30 transition cursor-pointer">B</button>
+            <button data-k="1.0" class="preset-btn py-1 rounded-md text-xs font-black border border-amber-400/50 bg-amber-950/50 text-amber-300 hover:bg-amber-500/30 transition cursor-pointer">L</button>
+            <button data-k="1.5" class="preset-btn py-1 rounded-md text-xs font-black border border-sky-500/40 bg-sky-950/60 text-sky-300 hover:bg-sky-500/30 transition cursor-pointer">B</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. CỘT BÊN PHẢI (40% CHIỀU RỘNG): DAO ĐỘNG KÍ, ĐO MỨC ÂM & BẢNG GIẢI THÍCH TRỰC QUAN -->
+    <section class="w-[40%] h-full flex flex-col gap-2.5 min-h-0">
+
+      <!-- KHUNG 1 (TRÊN - 38%): MÀN HÌNH DAO ĐỘNG KÍ ĐIỆN TỬ + CỘT MỨC ÂM LƯỢNG (dB) -->
+      <div class="h-[38%] min-h-0 glass-panel rounded-xl p-2.5 flex flex-col justify-between shadow-xl">
+        <div class="shrink-0 flex items-center justify-between gap-2">
+          <span class="text-xs xl:text-sm font-black uppercase tracking-wide text-white">Dao Động Kí Điện Tử</span>
+          <div class="flex items-center gap-2.5 text-[11px] font-bold">
+            <span class="flex items-center gap-1 text-sky-400"><i class="w-3 h-0.5 bg-sky-400 inline-block"></i>u₁ (Loa 1 - f₁)</span>
+            <span class="flex items-center gap-1 text-fuchsia-400"><i class="w-3 h-0.5 bg-fuchsia-400 inline-block"></i>u₂ (Loa 2 - f₂)</span>
+            <span class="flex items-center gap-1 text-amber-300"><i class="w-3.5 h-1 bg-amber-400 rounded inline-block"></i>u (Tổng hợp)</span>
+          </div>
+        </div>
+
+        <div class="flex-1 min-h-0 flex gap-2.5 my-1">
+          <!-- Canvas Dao động kí -->
+          <div class="relative flex-1 h-full rounded-lg overflow-hidden border border-slate-700 bg-slate-950 oscilloscope-grid">
+            <canvas id="oscCanvas" class="w-full h-full block"></canvas>
+            <!-- Huy hiệu chu kỳ T1 != T2 khi chọn Khác tần số -->
+            <div id="oscFreqBadge" class="hidden absolute top-1.5 right-1.5 px-2 py-0.5 rounded bg-orange-500/90 border border-amber-200 text-slate-950 font-mono-tech text-[11px] font-black shadow-lg">
+              Chu kỳ T₁ ≠ T₂ (Sóng u₂ mau hơn u₁)
+            </div>
+          </div>
+
+          <!-- Cột mức âm lượng LED dọc -->
+          <div class="w-16 shrink-0 rounded-lg border border-slate-700 bg-slate-950 p-1.5 flex flex-col items-center justify-between">
+            <span class="text-[10px] font-black text-slate-300 text-center leading-tight">Mức âm<br>(dB)</span>
+            <div id="ledContainer" class="flex-1 w-full my-1 flex flex-col-reverse justify-between gap-0.5 px-1.5">
+              <!-- 12 thanh LED tạo bằng JS -->
+            </div>
+            <span id="dbValueText" class="text-[11px] font-mono-tech font-black text-amber-400">85 dB</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- KHUNG 2 (GIỮA - 22%): BẢNG PHÂN TÍCH THÔNG SỐ THỜI GIAN THỰC -->
+      <div class="h-[22%] min-h-0 glass-panel rounded-xl p-2.5 flex flex-col justify-center shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="text-xs font-black uppercase text-slate-300 tracking-wide">Phân Tích Thông Số Thời Gian Thực</span>
+          <div class="flex items-center gap-1.5 font-mono-tech text-[11px] xl:text-xs font-black">
+            <span class="text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-600">
+              Δd = <span id="deltaDVal" class="text-amber-300">0.00</span>λ
+            </span>
+            <span class="text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-600">
+              Δφ = <span id="deltaPhiVal" class="text-sky-300">0.00π (Cố định)</span>
+            </span>
+          </div>
+        </div>
+
+        <div id="phaseConclusionBox" class="px-3 py-1.5 rounded-lg border-2 border-amber-400 bg-amber-500/20 text-amber-200 text-xs xl:text-sm font-extrabold transition-colors duration-150">
+          Δd ≈ k.λ → Hai sóng CÙNG PHA → Tăng cường lẫn nhau (Điểm L)
+        </div>
+      </div>
+
+      <!-- KHUNG 3 (DƯỚI - 40%): HAI THẺ KIẾN THỨC CHỐT HẠ & GỢI Ý GIẢI THÍCH NHANH -->
+      <div class="h-[40%] min-h-0 flex flex-col gap-2">
+        <!-- Thẻ 1: Điều kiện giao thoa -->
+        <div class="glass-panel rounded-xl p-2.5 flex flex-col justify-center">
+          <div class="text-xs font-black text-emerald-400 uppercase tracking-wide mb-1">
+            Điều kiện để xảy ra giao thoa (Hai nguồn kết hợp):
+          </div>
+          <div class="space-y-1 text-xs">
+            <div id="cond1Row" class="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-slate-100 font-semibold flex items-center justify-between transition-all">
+              <span>(1) Dao động <b>cùng phương, cùng tần số (f₁ = f₂)</b>.</span>
+              <span id="cond1Badge" class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300">ĐẠT</span>
+            </div>
+            <div id="cond2Row" class="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-slate-100 font-semibold flex items-center justify-between transition-all">
+              <span>(2) Có <b>độ lệch pha không đổi theo thời gian (Δφ = const)</b>.</span>
+              <span id="cond2Badge" class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300">ĐẠT</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thẻ 2: Gợi ý giải thích nhanh cho người thuyết trình -->
+        <div class="flex-1 min-h-0 glass-panel rounded-xl p-2.5 border-sky-400/40 bg-sky-950/30 flex flex-col justify-center">
+          <div class="flex items-center justify-between gap-1.5 text-xs font-black text-sky-300 uppercase tracking-wide mb-1">
+            <span>🎙️ Gợi ý câu giải thích nhanh (Tổ 3 - 11A1):</span>
+          </div>
+          <p id="speakerScriptBox" class="text-xs xl:text-[13px] text-slate-100 leading-snug font-medium">
+            Tại vị trí <b>L</b>, hiệu đường đi bằng một số nguyên lần bước sóng nên hai sóng âm gặp nhau <b>cùng pha</b> (đỉnh trùng đỉnh), tăng cường lẫn nhau làm sóng tổng hợp màu vàng vọt cao — nghe rất lớn.
+          </p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // Trạng thái mô phỏng
+      const state = {
+        mode: 1, // 1: Kết hợp chuẩn, 2: Khác tần số (f1=440Hz, f2=620Hz), 3: Pha nhảy loạn
+        wavelength: 46,
+        time: 0,
+        phaseJitter: 0,
+        lastJitterTime: 0,
+        autoMic: false,
+        autoDir: 1,
+        micYNorm: 0.5,
+        isDragging: false,
+        audioEnabled: false
+      };
+
+      // DOM Elements
+      const waveCanvas = document.getElementById('waveCanvas');
+      const waveCtx = waveCanvas.getContext('2d');
+      const oscCanvas = document.getElementById('oscCanvas');
+      const oscCtx = oscCanvas.getContext('2d');
+
+      const mode1Btn = document.getElementById('mode1Btn');
+      const mode2Btn = document.getElementById('mode2Btn');
+      const mode3Btn = document.getElementById('mode3Btn');
+      const btnAutoMic = document.getElementById('btnAutoMic');
+      const micSlider = document.getElementById('micSlider');
+      const btnAudio = document.getElementById('btnAudio');
+      const audioIcon = document.getElementById('audioIcon');
+      const audioLabel = document.getElementById('audioLabel');
+
+      // DOM Máy phát âm tần & Dao động kí
+      const generatorPanel = document.getElementById('generatorPanel');
+      const genStatusBadge = document.getElementById('genStatusBadge');
+      const genCh2Row = document.getElementById('genCh2Row');
+      const genCh2Freq = document.getElementById('genCh2Freq');
+      const oscFreqBadge = document.getElementById('oscFreqBadge');
+
+      const ledContainer = document.getElementById('ledContainer');
+      const dbValueText = document.getElementById('dbValueText');
+      const deltaDVal = document.getElementById('deltaDVal');
+      const deltaPhiVal = document.getElementById('deltaPhiVal');
+      const phaseConclusionBox = document.getElementById('phaseConclusionBox');
+      const cond1Row = document.getElementById('cond1Row');
+      const cond1Badge = document.getElementById('cond1Badge');
+      const cond2Row = document.getElementById('cond2Row');
+      const cond2Badge = document.getElementById('cond2Badge');
+      const speakerScriptBox = document.getElementById('speakerScriptBox');
+
+      // Tạo 12 thanh LED cho cột mức âm lượng
+      const ledBars = [];
+      for (let i = 0; i < 12; i++) {
+        const bar = document.createElement('div');
+        bar.className = 'w-full h-1.5 rounded-sm bg-slate-800 transition-colors duration-75';
+        ledContainer.appendChild(bar);
+        ledBars.push(bar);
+      }
+
+      // Buffer vẽ trường sóng mượt
+      const fieldBuffer = document.createElement('canvas');
+      const fieldCtx = fieldBuffer.getContext('2d');
+      let fieldImg = null;
+
+      // Web Audio API
+      let audioCtx = null;
+      let oscNode = null;
+      let gainNode = null;
+
+      function toggleAudio() {
+        try {
+          if (!state.audioEnabled) {
+            if (!audioCtx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              audioCtx = new AC();
+              oscNode = audioCtx.createOscillator();
+              gainNode = audioCtx.createGain();
+              oscNode.type = 'sine';
+              oscNode.frequency.setValueAtTime(440, audioCtx.currentTime);
+              gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+              oscNode.connect(gainNode);
+              gainNode.connect(audioCtx.destination);
+              oscNode.start();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            state.audioEnabled = true;
+            audioIcon.textContent = '🔊';
+            audioLabel.textContent = 'Đang phát';
+            btnAudio.className = 'px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs xl:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer';
+          } else {
+            state.audioEnabled = false;
+            if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
+            audioIcon.textContent = '🔇';
+            audioLabel.textContent = 'Âm thanh';
+            btnAudio.className = 'px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs xl:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer';
+          }
+        } catch (e) {
+          console.warn(e);
+        }
+      }
+      btnAudio.addEventListener('click', toggleAudio);
+
+      function resizeCanvases() {
+        const wRect = waveCanvas.parentElement.getBoundingClientRect();
+        waveCanvas.width = Math.max(320, Math.floor(wRect.width));
+        waveCanvas.height = Math.max(220, Math.floor(wRect.height));
+
+        fieldBuffer.width = Math.floor(waveCanvas.width / 3);
+        fieldBuffer.height = Math.floor(waveCanvas.height / 3);
+        fieldImg = fieldCtx.createImageData(fieldBuffer.width, fieldBuffer.height);
+
+        const oRect = oscCanvas.parentElement.getBoundingClientRect();
+        oscCanvas.width = Math.max(200, Math.floor(oRect.width));
+        oscCanvas.height = Math.max(100, Math.floor(oRect.height));
+      }
+      window.addEventListener('resize', resizeCanvases);
+
+      // Tọa độ hình học của 2 Loa và Đường ray
+      function getGeometry(W, H) {
+        const speakerX = Math.max(115, W * 0.17);
+        const speakerGap = Math.min(H * 0.44, 185);
+        const railX = W * 0.72;
+        const railTop = H * 0.08;
+        const railBottom = H * 0.92;
+        return {
+          s1: { x: speakerX, y: H * 0.54 - speakerGap * 0.5 },
+          s2: { x: speakerX, y: H * 0.54 + speakerGap * 0.5 },
+          railX,
+          railTop,
+          railBottom
+        };
+      }
+
+      // Tìm vị trí Y trên đường ray sao cho d2 - d1 = targetK * lambda
+      function findYForDeltaLambda(targetK) {
+        const W = waveCanvas.width || 800;
+        const H = waveCanvas.height || 500;
+        const { s1, s2, railX, railTop, railBottom } = getGeometry(W, H);
+        const targetDiff = targetK * state.wavelength;
+
+        let low = railTop;
+        let high = railBottom;
+        for (let i = 0; i < 30; i++) {
+          const mid = (low + high) * 0.5;
+          const d1 = Math.hypot(railX - s1.x, mid - s1.y);
+          const d2 = Math.hypot(railX - s2.x, mid - s2.y);
+          const diff = d2 - d1;
+          if (diff > targetDiff) {
+            low = mid;
+          } else {
+            high = mid;
+          }
+        }
+        const bestY = (low + high) * 0.5;
+        return Math.max(0, Math.min(1, (bestY - railTop) / (railBottom - railTop)));
+      }
+
+      // Gắn sự kiện cho 7 nút nhảy nhanh B - L - B - L (Giữa) - B - L - B
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const k = parseFloat(btn.getAttribute('data-k'));
+          state.autoMic = false;
+          updateAutoButtonUI();
+          state.micYNorm = findYForDeltaLambda(k);
+          micSlider.value = Math.round(state.micYNorm * 1000);
+        });
+      });
+
+      function updateAutoButtonUI() {
+        if (state.autoMic) {
+          btnAutoMic.innerHTML = '<span>⏸ Dừng</span>';
+          btnAutoMic.className = 'shrink-0 px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs xl:text-sm transition shadow-md shadow-amber-500/20 cursor-pointer flex items-center gap-1.5';
+        } else {
+          btnAutoMic.innerHTML = '<span>▶ Tự động dịch chuyển Micro</span>';
+          btnAutoMic.className = 'shrink-0 px-3.5 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs xl:text-sm transition shadow-md shadow-sky-500/20 cursor-pointer flex items-center gap-1.5';
+        }
+      }
+
+      btnAutoMic.addEventListener('click', () => {
+        state.autoMic = !state.autoMic;
+        updateAutoButtonUI();
+      });
+
+      micSlider.addEventListener('input', (e) => {
+        state.autoMic = false;
+        updateAutoButtonUI();
+        state.micYNorm = Number(e.target.value) / 1000;
+      });
+
+      // Chuyển đổi 3 chế độ thuyết trình
+      function setMode(newMode) {
+        state.mode = newMode;
+
+        mode1Btn.className = newMode === 1
+          ? 'px-3 py-1.5 rounded-lg text-xs xl:text-sm font-extrabold border-2 border-sky-400 bg-sky-500/25 text-sky-200 transition cursor-pointer shadow-sm'
+          : 'px-3 py-1.5 rounded-lg text-xs xl:text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-sky-400/70 transition cursor-pointer';
+
+        mode2Btn.className = newMode === 2
+          ? 'px-3 py-1.5 rounded-lg text-xs xl:text-sm font-extrabold border-2 border-orange-500 bg-orange-500/25 text-orange-200 transition cursor-pointer shadow-sm'
+          : 'px-3 py-1.5 rounded-lg text-xs xl:text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-orange-400/70 transition cursor-pointer';
+
+        mode3Btn.className = newMode === 3
+          ? 'px-3 py-1.5 rounded-lg text-xs xl:text-sm font-extrabold border-2 border-purple-400 bg-purple-500/25 text-purple-200 transition cursor-pointer shadow-sm'
+          : 'px-3 py-1.5 rounded-lg text-xs xl:text-sm font-bold border border-slate-700 bg-slate-900 text-slate-300 hover:border-purple-400/70 transition cursor-pointer';
+
+        if (newMode === 1) state.phaseJitter = 0;
+
+        // Cập nhật hộp MÁY PHÁT ÂM TẦN LED & huy hiệu Dao động kí
+        if (newMode === 2) {
+          generatorPanel.className = 'absolute top-2.5 left-2.5 bg-slate-950/95 backdrop-blur-md border-2 border-orange-500 rounded-lg p-2.5 shadow-xl shadow-orange-500/20 pointer-events-none transition-colors';
+          genStatusBadge.className = 'text-[10px] font-mono-tech font-black px-1.5 py-0.5 rounded bg-orange-500 text-slate-950 animate-pulse';
+          genStatusBadge.textContent = 'f₁ ≠ f₂';
+          genCh2Row.className = 'flex items-center justify-between gap-3 bg-orange-950/80 px-2 py-1 rounded border border-orange-400 animate-pulse transition-all';
+          genCh2Freq.className = 'text-orange-300 font-black';
+          genCh2Freq.textContent = 'f₂ = 620 Hz';
+          oscFreqBadge.classList.remove('hidden');
+        } else {
+          generatorPanel.className = 'absolute top-2.5 left-2.5 bg-slate-950/92 backdrop-blur-md border border-slate-700 rounded-lg p-2.5 shadow-xl pointer-events-none transition-colors';
+          genStatusBadge.className = 'text-[10px] font-mono-tech font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          genStatusBadge.textContent = 'f₁ = f₂';
+          genCh2Row.className = 'flex items-center justify-between gap-3 bg-slate-900/90 px-2 py-1 rounded border border-emerald-500/30 transition-all';
+          genCh2Freq.className = 'text-emerald-400 font-black';
+          genCh2Freq.textContent = 'f₂ = 440 Hz';
+          oscFreqBadge.classList.add('hidden');
+        }
+
+        // Cập nhật highlight viền đỏ điều kiện giao thoa
+        cond1Row.className = 'px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-slate-100 font-semibold flex items-center justify-between transition-all';
+        cond1Badge.className = 'text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300';
+        cond1Badge.textContent = 'ĐẠT';
+
+        cond2Row.className = 'px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-slate-100 font-semibold flex items-center justify-between transition-all';
+        cond2Badge.className = 'text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300';
+        cond2Badge.textContent = 'ĐẠT';
+
+        if (newMode === 2) {
+          cond1Row.className = 'px-2.5 py-1 rounded border-2 border-rose-500 bg-rose-500/25 text-rose-100 font-bold flex items-center justify-between transition-all shadow shadow-rose-500/20';
+          cond1Badge.className = 'text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-500 text-white animate-pulse';
+          cond1Badge.textContent = 'VI PHẠM (f₁ ≠ f₂)';
+        } else if (newMode === 3) {
+          cond2Row.className = 'px-2.5 py-1 rounded border-2 border-rose-500 bg-rose-500/25 text-rose-100 font-bold flex items-center justify-between transition-all shadow shadow-rose-500/20';
+          cond2Badge.className = 'text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-500 text-white animate-pulse';
+          cond2Badge.textContent = 'VI PHẠM';
+        }
+      }
+
+      mode1Btn.addEventListener('click', () => setMode(1));
+      mode2Btn.addEventListener('click', () => setMode(2));
+      mode3Btn.addEventListener('click', () => setMode(3));
+
+      // Kéo thả Micro trực tiếp trên Canvas dọc đường ray
+      function updateMicFromClientY(clientY) {
+        const rect = waveCanvas.getBoundingClientRect();
+        const { railTop, railBottom } = getGeometry(rect.width, rect.height);
+        const y = clientY - rect.top;
+        state.micYNorm = Math.max(0, Math.min(1, (y - railTop) / (railBottom - railTop)));
+        micSlider.value = Math.round(state.micYNorm * 1000);
+      }
+
+      waveCanvas.addEventListener('mousedown', (e) => {
+        state.isDragging = true;
+        if (state.autoMic) {
+          state.autoMic = false;
+          updateAutoButtonUI();
+        }
+        updateMicFromClientY(e.clientY);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (state.isDragging) updateMicFromClientY(e.clientY);
+      });
+      window.addEventListener('mouseup', () => {
+        state.isDragging = false;
+      });
+
+      waveCanvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          state.isDragging = true;
+          if (state.autoMic) {
+            state.autoMic = false;
+            updateAutoButtonUI();
+          }
+          updateMicFromClientY(e.touches[0].clientY);
+        }
+      }, { passive: true });
+      waveCanvas.addEventListener('touchmove', (e) => {
+        if (state.isDragging && e.touches.length > 0) {
+          updateMicFromClientY(e.touches[0].clientY);
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', () => {
+        state.isDragging = false;
+      });
+
+      // Vẽ 2 Loa S1, S2 kèm nhãn trực tiếp tần số f1, f2
+      function drawSpeakers(ctx, s1, s2, isDiffFreq) {
+        ctx.save();
+
+        function drawSingleSpeaker(pos, labelText, color, isWarning, badgeOffsetY) {
+          const glow = ctx.createRadialGradient(pos.x, pos.y, 2, pos.x, pos.y, 32);
+          glow.addColorStop(0, color);
+          glow.addColorStop(1, 'transparent');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, 32, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.roundRect(pos.x - 15, pos.y - 15, 30, 30, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(pos.x + 2.5, pos.y - 7.5);
+          ctx.lineTo(pos.x + 12, pos.y - 13);
+          ctx.lineTo(pos.x + 12, pos.y + 13);
+          ctx.lineTo(pos.x + 2.5, pos.y + 7.5);
+          ctx.closePath();
+          ctx.fill();
+
+          // Pill nhãn tần số nhỏ gọn, đặt lệch ra ngoài/dưới loa để không che thân loa
+          ctx.font = '800 10px Inter, sans-serif';
+          const badgeW = Math.min(138, ctx.measureText(labelText).width + 10);
+          const badgeH = 17;
+          const badgeX = Math.max(8, pos.x - badgeW * 0.5);
+          const badgeY = Math.min(ctx.canvas.height - badgeH - 34, Math.max(8, pos.y + badgeOffsetY));
+
+          ctx.fillStyle = isWarning ? 'rgba(154, 52, 18, 0.92)' : 'rgba(9, 13, 22, 0.88)';
+          ctx.strokeStyle = isWarning ? '#fb923c' : color;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 8.5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isWarning ? '#ffedd5' : '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labelText, badgeX + badgeW * 0.5, badgeY + badgeH * 0.5 + 0.5, badgeW - 6);
+        }
+
+        drawSingleSpeaker(s1, 'f₁ = 440 Hz', '#38bdf8', false, -34);
+        if (isDiffFreq) {
+          drawSingleSpeaker(s2, 'f₂ = 620 Hz (f₁ ≠ f₂)', '#fb923c', true, 22);
+        } else {
+          drawSingleSpeaker(s2, 'f₂ = 440 Hz', '#34d399', false, 22);
+        }
+
+        ctx.restore();
+      }
+
+      // Vẽ 2 tia đứt nét d1, d2 kèm nhãn độ dài theo bước sóng λ
+      function drawWaveRays(ctx, s1, s2, micX, micY, d1Lam, d2Lam) {
+        ctx.save();
+        ctx.setLineDash([7, 5]);
+        ctx.lineWidth = 2.2;
+
+        // Tia d1 từ Loa 1 tới Micro
+        ctx.strokeStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(s1.x, s1.y);
+        ctx.lineTo(micX, micY);
+        ctx.stroke();
+
+        // Tia d2 từ Loa 2 tới Micro
+        ctx.strokeStyle = state.mode === 2 ? '#fb923c' : '#e879f9';
+        ctx.beginPath();
+        ctx.moveTo(s2.x, s2.y);
+        ctx.lineTo(micX, micY);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+
+        function drawRayTag(x, y, text, borderCol, textCol) {
+          ctx.font = '800 12px JetBrains Mono, monospace';
+          const w = ctx.measureText(text).width + 14;
+          const h = 22;
+          ctx.fillStyle = 'rgba(9, 13, 22, 0.9)';
+          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(x - w * 0.5, y - h * 0.5, w, h, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = textCol;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, x, y);
+        }
+
+        drawRayTag((s1.x + micX) * 0.54, (s1.y + micY) * 0.54 - 14, `d₁ = ${d1Lam.toFixed(1)}λ`, '#38bdf8', '#bae6fd');
+        if (state.mode === 2) {
+          drawRayTag((s2.x + micX) * 0.54, (s2.y + micY) * 0.54 + 16, `d₂ (λ₂ < λ₁)`, '#fb923c', '#fed7aa');
+        } else {
+          drawRayTag((s2.x + micX) * 0.54, (s2.y + micY) * 0.54 + 16, `d₂ = ${d2Lam.toFixed(1)}λ`, '#e879f9', '#f5d0fe');
+        }
+
+        ctx.restore();
+      }
+
+      // Vẽ Micro và Nhãn nổi L / B trên đường ray
+      function drawMicrophone(ctx, x, y, ampRatio, isStable) {
+        ctx.save();
+        const isL = isStable && ampRatio >= 0.78;
+        const isB = isStable && ampRatio <= 0.28;
+
+        const rPulse = 15 + ampRatio * 20;
+        ctx.strokeStyle = !isStable
+          ? 'rgba(244, 63, 94, 0.85)'
+          : (isL ? 'rgba(251, 191, 36, 0.9)' : (isB ? 'rgba(56, 189, 248, 0.45)' : 'rgba(248, 250, 252, 0.55)'));
+        ctx.lineWidth = isL || !isStable ? 3 : 2;
+        ctx.beginPath();
+        ctx.arc(x, y, rPulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, y, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = !isStable ? '#f43f5e' : (isL ? '#f59e0b' : (isB ? '#0284c7' : '#64748b'));
+        ctx.beginPath();
+        ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        let label = 'Micro';
+        let bg = 'rgba(15, 23, 42, 0.92)';
+        let border = '#94a3b8';
+        let fg = '#f8fafc';
+
+        if (!isStable) {
+          label = 'Biên độ nhảy loạn (Mất vân ổn định)';
+          bg = 'rgba(190, 18, 60, 0.95)';
+          border = '#fda4af';
+          fg = '#ffffff';
+        } else if (isL) {
+          label = 'L (Âm lớn)';
+          bg = 'rgba(245, 158, 11, 0.96)';
+          border = '#fef08a';
+          fg = '#090d16';
+        } else if (isB) {
+          label = 'B (Âm nhỏ)';
+          bg = 'rgba(14, 116, 144, 0.9)';
+          border = '#38bdf8';
+          fg = '#e0f2fe';
+        }
+
+        ctx.font = '900 12px Inter, sans-serif';
+        const boxW = ctx.measureText(label).width + 16;
+        const boxH = 26;
+        const boxX = Math.min(ctx.canvas.width - boxW - 8, x + 16);
+        const boxY = y - boxH * 0.5;
+
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = fg;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, boxX + boxW * 0.5, y);
+
+        ctx.restore();
+      }
+
+      // Vòng lặp chính 60fps
+      function render(now) {
+        state.time += 0.016;
+
+        // Kịch bản 3: Pha nhảy loạn theo thời gian
+        if (state.mode === 3 && now - state.lastJitterTime > 140) {
+          state.phaseJitter += (Math.random() - 0.5) * 4.2;
+          state.lastJitterTime = now;
+        }
+
+        // Tự động dịch chuyển Micro
+        if (state.autoMic) {
+          state.micYNorm += state.autoDir * 0.0028;
+          if (state.micYNorm >= 1) {
+            state.micYNorm = 1;
+            state.autoDir = -1;
+          } else if (state.micYNorm <= 0) {
+            state.micYNorm = 0;
+            state.autoDir = 1;
+          }
+          micSlider.value = Math.round(state.micYNorm * 1000);
+        }
+
+        const W = waveCanvas.width;
+        const H = waveCanvas.height;
+        const { s1, s2, railX, railTop, railBottom } = getGeometry(W, H);
+
+        // Tỉ lệ tần số: 620 / 440 ≈ 1.41 (vòng sóng Loa 2 mau hơn rõ rệt so với Loa 1)
+        const fRatio = state.mode === 2 ? (620 / 440) : 1.0;
+        const lam1 = state.wavelength;
+        const lam2 = state.wavelength / fRatio;
+        const k1 = (2 * Math.PI) / lam1;
+        const k2 = (2 * Math.PI) / lam2;
+        const w1 = 7.2;
+        const w2 = 7.2 * fRatio;
+
+        // 1. Vẽ trường sóng giao thoa 2D
+        const bw = fieldBuffer.width;
+        const bh = fieldBuffer.height;
+        const sx = W / bw;
+        const sy = H / bh;
+        const data = fieldImg.data;
+
+        for (let py = 0; py < bh; py++) {
+          const y = py * sy;
+          const dy1Sq = (y - s1.y) * (y - s1.y);
+          const dy2Sq = (y - s2.y) * (y - s2.y);
+
+          for (let px = 0; px < bw; px++) {
+            const x = px * sx;
+            const d1 = Math.hypot(x - s1.x, Math.sqrt(dy1Sq));
+            const d2 = Math.hypot(x - s2.x, Math.sqrt(dy2Sq));
+
+            const phi1 = w1 * state.time - k1 * d1;
+            const phi2 = w2 * state.time - k2 * d2 + state.phaseJitter;
+
+            const ySum = (Math.cos(phi1) + Math.cos(phi2)) * 0.5;
+            const envelope = Math.abs(Math.cos((phi1 - phi2) * 0.5));
+            const crest = Math.max(0, ySum);
+
+            const idx = (py * bw + px) * 4;
+            data[idx] = Math.min(255, Math.floor(8 + envelope * 26 + crest * 40));
+            data[idx + 1] = Math.min(255, Math.floor(15 + envelope * 130 + crest * 115));
+            data[idx + 2] = Math.min(255, Math.floor(32 + envelope * 190 + crest * 85));
+            data[idx + 3] = 255;
+          }
+        }
+
+        fieldCtx.putImageData(fieldImg, 0, 0);
+        waveCtx.clearRect(0, 0, W, H);
+        waveCtx.drawImage(fieldBuffer, 0, 0, W, H);
+
+        // 2. Vẽ đường ray trượt của Micro & các vạch mốc L, B trên ray
+        waveCtx.save();
+        waveCtx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+        waveCtx.lineWidth = 4;
+        waveCtx.beginPath();
+        waveCtx.moveTo(railX, railTop);
+        waveCtx.lineTo(railX, railBottom);
+        waveCtx.stroke();
+
+        waveCtx.strokeStyle = '#38bdf8';
+        waveCtx.setLineDash([6, 6]);
+        waveCtx.lineWidth = 1.5;
+        waveCtx.beginPath();
+        waveCtx.moveTo(railX, railTop);
+        waveCtx.lineTo(railX, railBottom);
+        waveCtx.stroke();
+        waveCtx.setLineDash([]);
+
+        const markers = [-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5];
+        markers.forEach((kVal) => {
+          const yNorm = findYForDeltaLambda(kVal);
+          const my = railTop + yNorm * (railBottom - railTop);
+          const isLMark = Number.isInteger(kVal);
+          waveCtx.fillStyle = isLMark ? '#fbbf24' : '#38bdf8';
+          waveCtx.beginPath();
+          waveCtx.arc(railX, my, 4.5, 0, Math.PI * 2);
+          waveCtx.fill();
+        });
+        waveCtx.restore();
+
+        // 3. Tọa độ Micro & tính toán sóng tại Micro
+        const micX = railX;
+        const micY = railTop + state.micYNorm * (railBottom - railTop);
+
+        const d1Px = Math.hypot(micX - s1.x, micY - s1.y);
+        const d2Px = Math.hypot(micX - s2.x, micY - s2.y);
+        const d1Lam = d1Px / lam1;
+        const d2Lam = d2Px / lam1;
+        const deltaDLam = Math.abs(d2Lam - d1Lam);
+
+        const phi1Mic = w1 * state.time - k1 * d1Px;
+        const phi2Mic = w2 * state.time - k2 * d2Px + state.phaseJitter;
+        const ampRatio = Math.abs(Math.cos((phi1Mic - phi2Mic) * 0.5));
+
+        if (state.audioEnabled && gainNode && audioCtx) {
+          gainNode.gain.setTargetAtTime(Math.pow(ampRatio, 1.8) * 0.14, audioCtx.currentTime, 0.04);
+        }
+
+        // Vẽ tia d1, d2, 2 loa kèm nhãn tần số, và Micro
+        drawWaveRays(waveCtx, s1, s2, micX, micY, d1Lam, d2Lam);
+        drawSpeakers(waveCtx, s1, s2, state.mode === 2);
+        drawMicrophone(waveCtx, micX, micY, ampRatio, state.mode === 1);
+
+        // 4. Cập nhật Cột mức âm lượng LED (dB)
+        const activeLeds = Math.round(ampRatio * 12);
+        const dbDisplay = Math.round(35 + ampRatio * 55);
+        dbValueText.textContent = `${dbDisplay} dB`;
+        dbValueText.className = ampRatio >= 0.78
+          ? 'text-[11px] font-mono-tech font-black text-amber-400'
+          : (ampRatio <= 0.28 ? 'text-[11px] font-mono-tech font-black text-sky-400' : 'text-[11px] font-mono-tech font-bold text-slate-300');
+
+        ledBars.forEach((bar, idx) => {
+          if (idx < activeLeds) {
+            if (idx >= 9) bar.className = 'w-full h-1.5 rounded-sm bg-rose-500 shadow shadow-rose-500/50';
+            else if (idx >= 6) bar.className = 'w-full h-1.5 rounded-sm bg-amber-400 shadow shadow-amber-400/50';
+            else bar.className = 'w-full h-1.5 rounded-sm bg-emerald-400';
+          } else {
+            bar.className = 'w-full h-1.5 rounded-sm bg-slate-800/90';
+          }
+        });
+
+        // 5. Cập nhật Bảng phân tích thông số thời gian thực & Thẻ Gợi ý giải thích nhanh
+        deltaDVal.textContent = deltaDLam.toFixed(2);
+
+        if (state.mode !== 1) {
+          deltaPhiVal.textContent = 'Trôi liên tục';
+          deltaPhiVal.className = 'text-rose-400 animate-pulse';
+
+          phaseConclusionBox.className = 'px-3 py-1.5 rounded-lg border-2 border-rose-500 bg-rose-500/20 text-rose-200 text-xs xl:text-sm font-extrabold transition-colors duration-150';
+          phaseConclusionBox.textContent = state.mode === 2
+            ? 'f₁ ≠ f₂ (T₁ ≠ T₂) → Hai sóng liên tục lệch pha → Mất hệ vân giao thoa ổn định!'
+            : 'Δφ nhảy loạn theo thời gian → Điểm L và B đảo lộn liên tục, mất vân ổn định!';
+
+          if (state.mode === 2) {
+            speakerScriptBox.innerHTML = 'Do <b>f₁ = 440 Hz ≠ f₂ = 620 Hz</b> (chu kỳ T₁ ≠ T₂), sóng u₂ mau hơn sóng u₁ nên hai sóng liên tục vượt mặt nhau. Tại Micro, chúng lúc cùng pha lúc ngược pha làm vùng <b>L</b> và <b>B</b> chạy loạn xạ!';
+          } else {
+            speakerScriptBox.innerHTML = 'Khi <b>độ lệch pha Δφ nhảy loạn theo thời gian</b> (vi phạm điều kiện 2), một điểm vừa tăng cường (<b>L</b>) lập tức bị triệt tiêu (<b>B</b>) — hệ vân nhòe đi, mất hiện tượng giao thoa ổn định.';
+          }
+        } else {
+          const phaseInPi = ((deltaDLam * 2) % 2).toFixed(2);
+          deltaPhiVal.textContent = `${phaseInPi}π (Cố định)`;
+          deltaPhiVal.className = 'text-sky-300';
+
+          if (ampRatio >= 0.78) {
+            phaseConclusionBox.className = 'px-3 py-1.5 rounded-lg border-2 border-amber-400 bg-amber-500/20 text-amber-200 text-xs xl:text-sm font-extrabold transition-colors duration-150';
+            phaseConclusionBox.textContent = 'Δd ≈ k.λ → Hai sóng CÙNG PHA → Tăng cường lẫn nhau (Điểm L)';
+
+            speakerScriptBox.innerHTML = 'Tại vị trí <b>L</b>, hiệu đường đi <b>Δd = k.λ</b> nên hai sóng âm gặp nhau <b>cùng pha</b> (đỉnh trùng đỉnh), tăng cường lẫn nhau làm sóng tổng hợp màu vàng vọt cao — nghe rất lớn.';
+          } else if (ampRatio <= 0.28) {
+            phaseConclusionBox.className = 'px-3 py-1.5 rounded-lg border-2 border-sky-400 bg-sky-500/20 text-sky-200 text-xs xl:text-sm font-extrabold transition-colors duration-150';
+            phaseConclusionBox.textContent = 'Δd ≈ (k + 0,5).λ → Hai sóng NGƯỢC PHA → Triệt tiêu lẫn nhau (Điểm B)';
+
+            speakerScriptBox.innerHTML = 'Tại vị trí <b>B</b>, hiệu đường đi <b>Δd = (k + 0,5).λ</b> nên hai sóng âm gặp nhau <b>ngược pha</b> (đỉnh gặp đáy), triệt tiêu lẫn nhau làm đường sóng vàng phẳng lặng — nghe rất bé.';
+          } else {
+            phaseConclusionBox.className = 'px-3 py-1.5 rounded-lg border border-slate-600 bg-slate-800/80 text-slate-200 text-xs xl:text-sm font-bold transition-colors duration-150';
+            phaseConclusionBox.textContent = 'Micro đang di chuyển giữa vùng L và vùng B (Lệch pha trung gian)';
+
+            speakerScriptBox.innerHTML = 'Khi dịch chuyển Micro dọc theo ray, hiệu đường đi <b>Δd = |d₂ - d₁|</b> thay đổi liên tục làm trạng thái chuyển luân phiên từ cùng pha (<b>L</b>) sang ngược pha (<b>B</b>) nằm xen kẽ nhau.';
+          }
+        }
+
+        // 6. Vẽ Dao động kí
+        renderOscilloscope(w1, w2, k1 * d1Px, k2 * d2Px);
+
+        requestAnimationFrame(render);
+      }
+
+      function renderOscilloscope(w1, w2, sp1, sp2) {
+        const W = oscCanvas.width;
+        const H = oscCanvas.height;
+        const midY = H * 0.52;
+        const unitAmp = H * 0.20;
+
+        oscCtx.clearRect(0, 0, W, H);
+
+        // Đường trục cân bằng
+        oscCtx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+        oscCtx.lineWidth = 1;
+        oscCtx.beginPath();
+        oscCtx.moveTo(0, midY);
+        oscCtx.lineTo(W, midY);
+        oscCtx.stroke();
+
+        function drawWave(color, width, glow, fn) {
+          oscCtx.save();
+          oscCtx.strokeStyle = color;
+          oscCtx.lineWidth = width;
+          if (glow) {
+            oscCtx.shadowColor = color;
+            oscCtx.shadowBlur = 10;
+          }
+          oscCtx.beginPath();
+          for (let x = 0; x <= W; x += 3) {
+            const t = state.time - (W - x) * 0.012;
+            const y = midY - fn(t) * unitAmp;
+            if (x === 0) oscCtx.moveTo(x, y);
+            else oscCtx.lineTo(x, y);
+          }
+          oscCtx.stroke();
+          oscCtx.restore();
+        }
+
+        // Sóng u1 (Loa 1 - xanh dương mảnh) & u2 (Loa 2 - hồng/tím mảnh)
+        drawWave('rgba(56, 189, 248, 0.9)', 1.8, false, (t) => Math.cos(w1 * t - sp1));
+        drawWave('rgba(232, 121, 249, 0.9)', 1.8, false, (t) => Math.cos(w2 * t - sp2 + state.phaseJitter));
+
+        // Sóng tổng hợp màu vàng rực nét dày
+        drawWave('#fbbf24', 3.6, true, (t) => Math.cos(w1 * t - sp1) + Math.cos(w2 * t - sp2 + state.phaseJitter));
+      }
+
+      window.addEventListener('load', () => {
+        resizeCanvases();
+        state.micYNorm = findYForDeltaLambda(0.0);
+        micSlider.value = Math.round(state.micYNorm * 1000);
+        requestAnimationFrame(render);
+      });
+    })();
+  </script>
+</body>
+</html>
